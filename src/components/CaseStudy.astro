@@ -3,6 +3,8 @@
 import { profile, type Lang } from '../data/cv';
 import { caseStudies, caseUi, type CaseStudyPage } from '../data/cases';
 import { ui3 } from '../data/v2';
+import { glyphs } from '../data/icons';
+import FlowDiagram from './FlowDiagram.astro';
 import ShareDialog from './ShareDialog.astro';
 
 interface Props { lang: Lang; cs: CaseStudyPage }
@@ -12,7 +14,7 @@ const home = lang === 'en' ? '/' : '/id/';
 const otherLang = lang === 'en' ? 'id' : 'en';
 const otherHref = lang === 'en' ? `/id/case-studies/${cs.slug}/` : `/case-studies/${cs.slug}/`;
 const others = caseStudies.filter((c) => c.slug !== cs.slug);
-const shareIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4" /><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>';
+const shareIcon = `<svg viewBox="0 0 24 24" aria-hidden="true">${glyphs.share}</svg>`;
 ---
 <a class="skip" href="#main">{lang === 'en' ? 'Skip to content' : 'Lewati ke konten'}</a>
 <div class="wrap">
@@ -33,6 +35,8 @@ const shareIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4
     <dl class="case-facts">
       {cs.facts.map((f) => <div><dt>{t(f.label)}</dt><dd>{t(f.value)}</dd></div>)}
     </dl>
+
+    <FlowDiagram lang={lang} flow={cs.flow} />
 
     {cs.sections.map((s) => (
       <section class="case-section">

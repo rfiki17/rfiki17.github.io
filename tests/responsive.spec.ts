@@ -73,6 +73,8 @@ for (const p of pages) {
         await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
         const box = await img.boundingBox();
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+        // Phones take the small file, whatever their pixel density.
+        if (width <= 480) expect(await img.evaluate((el: HTMLImageElement) => el.currentSrc)).toMatch(/-800\.webp$/);
       }
     });
 
@@ -146,7 +148,7 @@ for (const p of pages) {
     });
 
     test('hero shows four numbers taken from the data', async ({ page }) => {
-      const stats = page.locator('.hero .stats .stat');
+      const stats = page.locator('.hero .stats .stat:visible');
       await expect(stats).toHaveCount(4);
       await expect(stats.locator('dt')).toHaveText(['3+', '17', 'Top 10', '5']);
     });
@@ -174,6 +176,16 @@ for (const p of pages) {
       await expect(bar.locator('.cv-open')).toBeFocused();
       await page.evaluate(() => window.scrollTo(0, 0));
       await expect(bar).toBeHidden();
+    });
+
+    test('a control that gets the keyboard focus is not hidden under the compact bar', async ({ page }) => {
+      const button = page.locator('.shots-next');
+      const bar = page.locator('.minibar');
+      // The button stands exactly where the bar is, then the focus goes back to it.
+      await button.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 5));
+      await expect(bar).toBeVisible();
+      await button.focus();
+      await expect.poll(async () => (await button.boundingBox())!.y).toBeGreaterThanOrEqual((await bar.boundingBox())!.height);
     });
 
     test('sections sheet below 1200 px lists every section and jumps to one', async ({ page }) => {

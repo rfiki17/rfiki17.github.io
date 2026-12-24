@@ -1,0 +1,141 @@
+---
+// Photo slideshow. The strip scrolls sideways with scroll snapping, so swiping works and every photo
+// stays reachable without JavaScript. The script adds the buttons, the progress bars and one automatic
+// round of 6 seconds per photo. The round runs only while the slideshow is on screen, waits while the
+// pointer or the keyboard focus is on it, and is off with reduced motion.
+// A photo opens in the photo viewer of Cv.astro (data-lightbox).
+import type { Lang, Photo, T } from '../data/cv';
+import { ui3, ui5 } from '../data/v2';
+import { glyphs } from '../data/icons';
+
+interface Props { lang: Lang; slides: (Photo & { date: T })[] }
+const { lang, slides } = Astro.props;
+const t = (x: T) => x[lang];
+const sizes = '(min-width: 1200px) 677px, (min-width: 900px) calc((100vw - 84px) * 2 / 3), calc(100vw - 48px)';
+---
+<div class="shots" role="group" aria-label={t(ui5.photos)} data-status={t(ui5.photoOf)}>
+  <ol class="shots-strip" role="list">
+    {slides.map((p) => (
+      <li>
+        <figure class="shot">
+          <a href={`/img/${p.base}-1600.webp`} target="_blank" rel="noopener" data-lightbox="photos">
+            <picture>
+              {/* Phones always take the 800 px file: sharp enough at this size and half the data of the next one. */}
+              <source media="(max-width: 480px)" srcset={`/img/${p.base}-800.webp`} />
+              <img
+                src={`/img/${p.base}-800.webp`}
+                srcset={`/img/${p.base}-800.webp 800w, /img/${p.base}-1200.webp 1200w, /img/${p.base}-1600.webp 1600w`}
+                sizes={sizes} width={p.w} height={p.h} alt={t(p.alt)} loading="lazy" decoding="async"
+                style={p.pos ? `object-position: ${p.pos}` : undefined}
+              />
+            </picture>
+          </a>
+          <figcaption>
+            <span class="meta">{t(p.date)}</span>
+            {/* Same words as the alt text, so screen readers hear them once. */}
+            <span class="shot-text" aria-hidden="true">{t(p.alt)}</span>
+          </figcaption>
+        </figure>
+      </li>
+    ))}
+  </ol>
+  {slides.length > 1 && (
+    <div class="shots-ctl">
+      <div class="shots-bars" aria-hidden="true">{slides.map(() => <span class="shots-bar"><i></i></span>)}</div>
+      <span class="shots-count" aria-hidden="true">1 / {slides.length}</span>
+      <div class="shots-btns">
+        <button class="chip tap ctl shots-play" type="button" aria-label={t(ui5.playSlides)} data-play={t(ui5.playSlides)} data-pause={t(ui5.pauseSlides)}>
+          <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true" set:html={glyphs.pause} />
+          <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true" set:html={glyphs.play} />
+        </button>
+        <button class="chip tap ctl shots-prev" type="button" aria-label={t(ui3.prev)}><svg viewBox="0 0 24 24" aria-hidden="true" set:html={glyphs.prev} /></button>
+        <button class="chip tap ctl shots-next" type="button" aria-label={t(ui3.next)}><svg viewBox="0 0 24 24" aria-hidden="true" set:html={glyphs.next} /></button>
+      </div>
+      <p class="shots-status sr" role="status"></p>
+    </div>
+  )}
+</div>
+
+<script is:inline>
+  (function () {
+    var root = document.querySelector('.shots');
+    if (!root || !root.querySelector('.shots-ctl')) return; // a single photo needs no controls
+    var strip = root.querySelector('.shots-strip');
+    var imgs = strip.querySelectorAll('img');
+    var bars = root.querySelectorAll('.shots-bar');
+    var count = root.querySelector('.shots-count');
+    var status = root.querySelector('.shots-status');
+    var play = root.querySelector('.shots-play');
+    var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var n = imgs.length, cur = 0, left = n, playing = false, asked = false, settle = 0, moving = 0;
+    // Reasons to wait. "asked" is set by the play button: then pointer and focus no longer hold the round.
+    var held = { away: true, pointer: false, focus: false };
+
+    function step() { return strip.children[1].offsetLeft - strip.children[0].offsetLeft; }
+    function hold() { root.classList.toggle('is-held', held.away || (!asked && (held.pointer || held.focus))); }
+    function mark(i) {
+      cur = i;
+      bars.forEach(function (b, k) { b.classList.toggle('is-past', k < i); b.classList.toggle('is-on', k === i); });
+      count.textContent = (i + 1) + ' / ' + n;
+    }
+    // Photos outside the strip do not load on their own, so the neighbours load before they are shown.
+    function ready() { [cur, (cur + 1) % n, (cur + n - 1) % n].forEach(function (k) { imgs[k].loading = 'eager'; }); }
+    function setPlaying(on) {
+      playing = on;
+      root.classList.toggle('is-playing', on);
+      play.setAttribute('aria-label', play.getAttribute(on ? 'data-pause' : 'data-play'));
+    }
+    // Slides to a neighbour. From the last photo to the first (and back) it cuts instead of rushing past the others.
+    function go(i) {
+      i = (i + n) % n;
+      moving = Date.now() + 1000;
+      strip.scrollTo({ left: i * step(), behavior: calm.matches || Math.abs(i - cur) > 1 ? 'instant' : 'smooth' });
+      mark(i); ready(); rest();
+    }
+    // Once the strip is at rest: if it shows another photo than expected, the visitor swiped or scrolled. Then the
+    // number follows and the round stops. A move of the slideshow itself gets a second to arrive first: on a slow
+    // device it can stand still halfway, which is not a swipe.
+    function rest() {
+      clearTimeout(settle);
+      settle = setTimeout(function () {
+        var i = Math.max(0, Math.min(n - 1, Math.round(strip.scrollLeft / step())));
+        if (i !== cur) { setPlaying(false); mark(i); ready(); }
+      }, Math.max(120, moving - Date.now()));
+    }
+    function turn(by) {
+      setPlaying(false); go(cur + by);
+      status.textContent = root.getAttribute('data-status').replace('{i}', cur + 1).replace('{n}', n).replace('{alt}', imgs[cur].alt);
+    }
+
+    root.querySelector('.shots-prev').addEventListener('click', function () { turn(-1); });
+    root.querySelector('.shots-next').addEventListener('click', function () { turn(1); });
+    play.addEventListener('click', function () {
+      if (playing) { setPlaying(false); return; }
+      asked = true; left = n; hold(); setPlaying(true);
+    });
+    // The progress bar is the clock: when it is full, the next photo comes. The round ends on the first photo.
+    root.addEventListener('animationend', function (e) {
+      if (!playing || e.animationName !== 'shot-time') return;
+      go(cur + 1);
+      if (--left <= 0) setPlaying(false);
+    });
+    strip.addEventListener('scroll', rest, { passive: true });
+    strip.addEventListener('click', function () { setPlaying(false); });
+
+    root.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { held.pointer = true; hold(); } });
+    root.addEventListener('pointerleave', function () { held.pointer = false; hold(); });
+    strip.addEventListener('touchstart', function () { held.pointer = true; moving = 0; hold(); }, { passive: true });
+    ['touchend', 'touchcancel'].forEach(function (ev) { strip.addEventListener(ev, function () { held.pointer = false; hold(); }, { passive: true }); });
+    root.addEventListener('focusin', function () { held.focus = true; hold(); });
+    root.addEventListener('focusout', function (e) { if (!root.contains(e.relatedTarget)) { held.focus = false; hold(); } });
+    new IntersectionObserver(function (es) {
+      held.away = es[es.length - 1].intersectionRatio < 0.49;
+      if (!held.away) ready();
+      hold();
+    }, { threshold: [0, 0.5] }).observe(root);
+    calm.addEventListener('change', function () { if (calm.matches) setPlaying(false); });
+
+    mark(0); hold();
+    if (!calm.matches) setPlaying(true);
+  })();
+</script>

@@ -1,0 +1,89 @@
+---
+// Small drawings of the work itself: one per field in "What I do", one per featured project.
+// They repeat what the text next to them says, so they are hidden from screen readers.
+//   tests     a test run with one failed case
+//   risk      a 5 x 5 risk matrix, treatment moves the risk to a lower cell
+//   airmf     NIST AI RMF: Govern in the middle, Map, Measure and Manage around it
+//   booking   search, price, book, then the held booking where the suite stops. The ticket stays unpaid
+//   route     a crew trip with the tracked vehicle
+//   procure   the 11 stages of a request, vendor bidding sits in the other portal
+//   document  a search that finds its line in a signed document
+// Drawn once when scrolled into view (.draw in global.css). Reduced motion shows the finished drawing.
+import type { PicName } from '../data/v2';
+
+interface Props { name: PicName }
+const { name } = Astro.props;
+
+const box = (cx: number, cy: number, size: number, cls = '') =>
+  `<rect class="${cls}" x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" />`;
+const line = (d: string, cls = '') => `<path class="ln ${cls}" pathLength="1" d="${d}" />`;
+
+// Darker cell = higher likelihood x impact.
+const cells = Array.from({ length: 25 }, (_, i) => {
+  const col = i % 5, row = Math.floor(i / 5);
+  return `<rect class="key fill" x="${col * 17}" y="${row * 17}" width="14" height="14" fill-opacity="${(0.08 + (col + 4 - row) * 0.0625).toFixed(2)}" />`;
+}).join('');
+
+const pics: Record<PicName, { w: number; h: number; art: string }> = {
+  tests: {
+    w: 116, h: 84,
+    art: [
+      line('M28 9H114', 'soft'), line('M28 31H92', 'soft d1'), line('M28 53H104', 'key d2'), line('M28 75H80', 'soft d3'),
+      box(8, 9, 14), box(8, 31, 14), box(8, 75, 14),
+      line('M4.5 9l2.8 3 4.4-6', 'd3'), line('M4.5 31l2.8 3 4.4-6', 'd4'), line('M4.5 75l2.8 3 4.4-6', 'd6'),
+      `<g class="pop d5">${box(8, 53, 16, 'key fill')}<path class="inv" d="M5 50l6 6M11 50l-6 6" /></g>`,
+    ].join(''),
+  },
+  risk: {
+    w: 82, h: 84,
+    art: `${cells}<path class="pop d4" d="M53.5 28.5 29 53" stroke-dasharray="3 3" /><circle class="pop d2" cx="58" cy="24" r="5" /><circle class="fill mv" cx="24" cy="58" r="5.5" />`,
+  },
+  airmf: {
+    w: 84, h: 84,
+    art: [
+      '<path class="soft" d="M42 29V20M53.3 51.5l7.8 4.5M30.7 51.5 22.9 56" />',
+      box(42, 9, 14), box(73.2, 63, 14), box(10.8, 63, 14),
+      line('M54.3 11.2A36 36 0 0 1 77.5 51.3', 'd1'), line('M63.2 74.1A36 36 0 0 1 20.8 74.1', 'd3'), line('M6.5 51.3A36 36 0 0 1 29.7 11.2', 'd5'),
+      '<circle class="key fill" cx="42" cy="45" r="10" />',
+    ].join(''),
+  },
+  booking: {
+    w: 200, h: 40,
+    art: [
+      line('M8 20H121'), box(8, 20, 12, 'fill'), box(45, 20, 12, 'fill'), box(82, 20, 12, 'fill'),
+      '<path class="soft" d="M134 20h20" stroke-dasharray="4 4" />',
+      '<path class="soft" d="M157 7h25a3.5 3.5 0 0 0 7 0h10v26h-10a3.5 3.5 0 0 0-7 0h-25z" />',
+      '<path class="soft" d="M185.5 14v13" stroke-dasharray="3 2" />',
+      `<g class="pop d4">${box(121, 20, 18, 'key fill')}</g>`,
+    ].join(''),
+  },
+  route: {
+    w: 200, h: 56,
+    art: [
+      line('M8 46H58V12H128V34H190'), box(8, 46, 12, 'fill'), box(93, 12, 10, 'hollow'), box(192, 34, 12, 'fill'),
+      '<g class="mvx d3"><circle class="key hollow" cx="160" cy="34" r="10" /><circle class="key fill" cx="160" cy="34" r="5" /></g>',
+    ].join(''),
+  },
+  procure: {
+    w: 202, h: 56,
+    art: [
+      line('M5 14H98L118 46L138 14H193'),
+      ...[5, 23.6, 42.2, 60.8, 79.4, 98, 138, 156.5, 175].map((x) => box(x, 14, 8, 'fill')),
+      box(118, 46, 12, 'hollow'), `<g class="pop d5">${box(194, 14, 16, 'key fill')}</g>`,
+    ].join(''),
+  },
+  document: {
+    w: 184, h: 64,
+    art: [
+      '<rect x="1" y="18" width="92" height="28" /><circle cx="15" cy="31" r="5" /><path d="M18.6 34.6 23 39" />',
+      line('M32 32H78', 'soft'),
+      '<path class="soft" d="M97 32h34" stroke-dasharray="4 4" />',
+      '<rect x="135" y="1" width="48" height="62" /><path class="soft" d="M144 13h30M144 22h22M144 40h26" />',
+      line('M144 31H174', 'key hit d2'),
+      line('M145 53c4-7 7-7 7-2s4 4 6 0 4-3 5 0 5 2 10-1', 'd4'),
+    ].join(''),
+  },
+};
+const pic = pics[name];
+---
+<svg class={`pic pic-${name} draw`} viewBox={`0 0 ${pic.w} ${pic.h}`} width={pic.w} height={pic.h} aria-hidden="true" focusable="false" set:html={pic.art} />

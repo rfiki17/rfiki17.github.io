@@ -6,10 +6,14 @@ import {
 import {
   availability, phrases, tagline, heroIntro, aboutStatement, aboutCols, whatIDo, research, leadership,
   certHighlights, certGroups, certUi, contactStatement, messages, nav, ui2, rail, heroStats, views, ui3, availabilityCard, ui4,
+  ui5, projectPics,
 } from '../data/v2';
 import DownloadDialog from './DownloadDialog.astro';
 import ShareDialog from './ShareDialog.astro';
+import PhotoSlides from './PhotoSlides.astro';
+import Pictogram from './Pictogram.astro';
 import { caseStudies, caseUi } from '../data/cases';
+import { glyphs } from '../data/icons';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -17,7 +21,9 @@ const t = (x: { en: string; id: string }) => x[lang];
 const otherHref = lang === 'en' ? '/id/' : '/';
 const otherLang = lang === 'en' ? 'id' : 'en';
 const projectCount = projectGroups.reduce((n, g) => n + g.items.length, 0);
+const automatedCount = projectGroups.reduce((n, g) => n + g.items.filter((p) => p.tags.includes('Playwright')).length, 0);
 const awards = achievements.filter((a) => a.group !== 'leadership');
+const slides = awards.flatMap((a) => (a.photos ?? []).map((p) => ({ ...p, date: a.date })));
 const idlsLead = achievements.find((a) => a.group === 'leadership');
 const m = messages[lang];
 const mailHref = `mailto:${profile.email}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
@@ -28,14 +34,17 @@ const restGroups = projectGroups.map((g) => ({ ...g, items: g.items.filter((p) =
 const restCount = restGroups.reduce((n, g) => n + g.items.length, 0);
 const caseFor = (name: string, client: { en: string }) => caseStudies.find((c) => c.project === name && c.projectClient === client.en);
 const caseBase = lang === 'en' ? '/case-studies/' : '/id/case-studies/';
-const shareIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4" /><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>';
+const icon = (name: keyof typeof glyphs, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${glyphs[name]}</svg>`;
+const shareIcon = icon('share');
 // Build date for the footer, so "Updated" never goes stale.
 const updatedOn = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'id-ID', { month: 'long', year: 'numeric' }).format(new Date());
-const stats = [
+// The last two share one place: the case studies, or in the QA view the automated systems (global.css).
+const stats: { value: string; label: string; cls?: string }[] = [
   { value: heroStats.years.value, label: t(heroStats.years.label) },
   { value: String(projectCount), label: t(heroStats.systems.label) },
   { value: heroStats.gama.value, label: t(heroStats.gama.label) },
-  { value: String(grcCases.length), label: t(heroStats.grc.label) },
+  { value: String(grcCases.length), label: t(heroStats.grc.label), cls: 'not-qa' },
+  { value: String(automatedCount), label: t(heroStats.automated.label), cls: 'qa-only' },
 ];
 ---
 <a class="skip" href="#main">{t(ui.skip)}</a>
@@ -74,7 +83,16 @@ const stats = [
         <span class="line"><span>{nameParts[0]}</span></span>
         <span class="line"><span>{nameParts.slice(1).join(' ')}</span></span>
       </h1>
-      <p class="typed" aria-hidden="true"><span id="typedText">{phrases[lang][0]}</span><span class="caret"></span></p>
+      <div class="typed-row">
+        {/* The hidden copies keep the height of the longest phrase free, so the page below never moves. */}
+        <p class="typed" aria-hidden="true">
+          {phrases[lang].map((p) => <span class="typed-size">{p}</span>)}
+          <span><span id="typedText">{phrases[lang][0]}</span><span class="caret"></span></span>
+        </p>
+        <button class="chip tap ctl typed-play" type="button" aria-label={t(ui5.playTyping)} data-play={t(ui5.playTyping)} data-pause={t(ui5.pauseTyping)}>
+          <Fragment set:html={icon('pause', 'i-pause') + icon('play', 'i-play')} />
+        </button>
+      </div>
       <p class="sr">{t(tagline)}</p>
       <div class="hero-row">
         <div>
@@ -93,7 +111,7 @@ const stats = [
           </fieldset>
           <dl class="stats" aria-label={t(ui2.stats)}>
             {stats.map((st) => (
-              <div class="stat"><dt>{st.value}</dt><dd>{st.label}</dd></div>
+              <div class:list={['stat', st.cls]}><dt>{st.value}</dt><dd>{st.label}</dd></div>
             ))}
           </dl>
           <a class="link" href="#work">{t(ui2.seeWork)}</a>
@@ -120,6 +138,7 @@ const stats = [
 
     <section class="s" id="achievements" aria-labelledby="h-achievements">
       <h2 class="reveal" id="h-achievements">{t(nav.achievements)}</h2>
+      {slides.length > 0 && <div class="reveal"><PhotoSlides lang={lang} slides={slides} /></div>}
       <div class="list reveal">
         {awards.map((a) => (
           <article class="item award">
@@ -129,23 +148,6 @@ const stats = [
               <p class="event">{t(a.event)}</p>
               <p>{t(a.detail)}</p>
               {a.link && <p><a class="link small" href={a.link.href} rel="noopener" target="_blank">{t(a.link.label)}</a></p>}
-              {a.photos && (
-                <div class="shots">
-                  {a.photos.map((p) => (
-                    <figure class="shot">
-                      <a href={`/img/${p.base}-1600.webp`} target="_blank" rel="noopener" data-lightbox="photos">
-                        <img
-                          src={`/img/${p.base}-800.webp`}
-                          srcset={`/img/${p.base}-800.webp 800w, /img/${p.base}-1600.webp 1600w`}
-                          sizes="(min-width: 900px) 340px, 90vw"
-                          width={p.w} height={p.h} alt={t(p.alt)} loading="lazy" decoding="async"
-                          style={p.pos ? `object-position: ${p.pos}` : undefined}
-                        />
-                      </a>
-                    </figure>
-                  ))}
-                </div>
-              )}
             </div>
           </article>
         ))}
@@ -157,6 +159,7 @@ const stats = [
       <div class="trio reveal">
         {whatIDo.map((w) => (
           <div>
+            <Pictogram name={w.pic} />
             <h3>{t(w.title)}</h3>
             <p>{t(w.body)}</p>
             <p class="stack">{w.stack}</p>
@@ -187,7 +190,10 @@ const stats = [
           const cs = caseFor(p.name, p.client);
           return (
           <article class="item project">
-            <div class="meta">{t(p.client)}<span class="domain">{t(p.domain)}</span>{p.ongoing && <span class="badge">{t(ui.ongoing)}</span>}</div>
+            <div class="meta">
+              {t(p.client)}<span class="domain">{t(p.domain)}</span>{p.ongoing && <span class="badge">{t(ui.ongoing)}</span>}
+              {projectPics[p.name] && <Pictogram name={projectPics[p.name]} />}
+            </div>
             <div>
               <h3>{p.name}</h3>
               <p>{t(p.body)}</p>
@@ -221,7 +227,7 @@ const stats = [
     </section>
 
     <section class="s" id="research" aria-labelledby="h-research">
-      <h2 class="reveal" id="h-research">{t(ui2.research)}</h2>
+      <h2 class="reveal" id="h-research">{t(ui2.research)}<span class="not-qa">{` ${t(ui2.andCases)}`}</span></h2>
       <div class="list reveal">
         {research.map((r) => (
           <article class="item">
@@ -287,16 +293,19 @@ const stats = [
             <p class="event">{t(c.issuer)}</p>
             {c.detail && <p>{t(c.detail)}</p>}
             {c.number && <p class="cert-no"><span>{t(ui4.certNo)}</span> {c.number}</p>}
-            {(c.verify || c.images) && (
-              <p class="cert-proof">
-                {c.verify && <a class="link small" href={c.verify} target="_blank" rel="noopener">{t(ui4.verify)}</a>}
-                {c.images && c.images.map((im, i) => (
-                  <a class="link small" href={`/img/${im.base}-1600.webp`} target="_blank" rel="noopener"
-                    data-lightbox={`cert-${c.images![0].base}`} data-alt={t(im.alt)} hidden={i > 0}>
-                    {c.images!.length > 1 ? t(ui4.viewCerts).replace('{n}', String(c.images!.length)) : t(ui4.viewCert)}
+            {c.verify && <p class="cert-proof"><a class="link small" href={c.verify} target="_blank" rel="noopener">{t(ui4.verify)}</a></p>}
+            {c.images && (
+              <div class="cert-thumbs">
+                {c.images.map((im, i) => (
+                  <a href={`/img/${im.base}-1600.webp`} target="_blank" rel="noopener"
+                    data-lightbox={`cert-${c.images![0].base}`} data-alt={t(im.alt)}>
+                    {/* The first link has its name in text, the others in the alt text. */}
+                    <img src={`/img/${im.base}-thumb.webp`} width={Math.round((im.w / im.h) * 132)} height="132"
+                      alt={i > 0 ? t(im.alt) : ''} loading="lazy" decoding="async" />
+                    {i === 0 && <span class="link small">{c.images!.length > 1 ? t(ui4.viewCerts).replace('{n}', String(c.images!.length)) : t(ui4.viewCert)}</span>}
                   </a>
                 ))}
-              </p>
+              </div>
             )}
           </article>
         ))}
@@ -378,30 +387,30 @@ const stats = [
         </section>
         <ul class="contact-list">
           <li>
-            <span>Email</span>
+            <span><Fragment set:html={icon('email', 'ico')} />Email</span>
             <span class="val">
               <a class="tap" href={mailHref}>{profile.email}</a>
               <button class="copy tap" type="button" data-copy={profile.email} data-done={t(ui2.copied)}>{t(ui2.copy)}</button>
             </span>
           </li>
           <li>
-            <span>WhatsApp</span>
+            <span><Fragment set:html={icon('whatsapp', 'ico')} />WhatsApp</span>
             <span class="val"><a class="tap" href={waHref} rel="noopener" target="_blank">{profile.phone}</a></span>
           </li>
           <li>
-            <span>LinkedIn</span>
+            <span><Fragment set:html={icon('linkedinFramed', 'ico')} />LinkedIn</span>
             <span class="val"><a class="tap" href={profile.linkedin} rel="me noopener" target="_blank">linkedin.com/in/rifki-hidayatullah</a></span>
           </li>
           <li>
-            <span>{t(ui3.contactCard)}</span>
+            <span><Fragment set:html={icon('card', 'ico')} />{t(ui3.contactCard)}</span>
             <span class="val"><a class="tap" href="/rifki-hidayatullah.vcf" download>{t(ui3.saveContact)}</a></span>
           </li>
           <li>
-            <span>{t(ui3.share)}</span>
-            <span class="val"><button class="chip tap share-open" type="button" aria-haspopup="dialog" aria-controls="share-dialog"><Fragment set:html={shareIcon} />{t(ui3.share)}</button></span>
+            <span><Fragment set:html={icon('share', 'ico')} />{t(ui3.share)}</span>
+            <span class="val"><button class="chip tap share-open" type="button" aria-haspopup="dialog" aria-controls="share-dialog">{t(ui3.share)}</button></span>
           </li>
           <li>
-            <span>CV</span>
+            <span><Fragment set:html={icon('file', 'ico')} />CV</span>
             <span class="val"><button class="chip tap cv-open" type="button" aria-haspopup="dialog" aria-controls="cv-dialog">{t(ui2.download)}</button></span>
           </li>
         </ul>
@@ -458,37 +467,53 @@ const stats = [
 <script is:inline define:vars={{ list: phrases[lang] }}>
   (function () {
     var root = document.documentElement;
-    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var reduce = calm.matches;
 
-    // Name reveal and section reveal. Without JS or with reduced motion everything is shown at once.
+    // Name reveal, section reveal and drawings. Without JS or with reduced motion everything is shown at once.
     root.classList.add('js');
     requestAnimationFrame(function () { root.classList.add('loaded'); });
-    var items = document.querySelectorAll('.reveal');
-    if (reduce || !('IntersectionObserver' in window)) {
-      items.forEach(function (el) { el.classList.add('in'); });
-    } else {
+    var onSight = function (sel, opts) {
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
-      }, { rootMargin: '0px 0px -8% 0px' });
-      items.forEach(function (el) { io.observe(el); });
+      }, opts);
+      document.querySelectorAll(sel).forEach(function (el) { io.observe(el); });
+    };
+    if (reduce || !('IntersectionObserver' in window)) {
+      document.querySelectorAll('.reveal, .draw').forEach(function (el) { el.classList.add('in'); });
+    } else {
+      onSight('.reveal', { rootMargin: '0px 0px -8% 0px' });
+      onSight('.draw', { threshold: 0.6 }); // a drawing starts when most of it can be seen
     }
 
-    // Typing line. Reduced motion keeps the first phrase static.
+    // Typing line. Goes through the phrases once and rests on the first one. The button pauses it, with the
+    // phrase written out in full, or starts it again. Reduced motion keeps the first phrase and hides the button.
     var el = document.getElementById('typedText');
-    if (el && !reduce) {
-      var i = 0, pos = list[0].length, deleting = true;
-      var tick = function () {
-        var word = list[i];
-        if (deleting) {
-          pos--; el.textContent = word.slice(0, pos);
-          if (pos <= 0) { deleting = false; i = (i + 1) % list.length; }
-          setTimeout(tick, 28);
-        } else {
-          word = list[i]; pos++; el.textContent = word.slice(0, pos);
-          if (pos >= word.length) { deleting = true; setTimeout(tick, 2400); } else { setTimeout(tick, 55); }
-        }
+    var typedRow = document.querySelector('.typed-row');
+    if (el && typedRow && !reduce) {
+      var typedBtn = typedRow.querySelector('.typed-play');
+      var i = 0, pos = list[0].length, deleting = true, timer = 0;
+      var setTyping = function (on, wait) {
+        clearTimeout(timer);
+        if (on) timer = setTimeout(tick, wait);
+        else { pos = list[i].length; deleting = true; el.textContent = list[i]; }
+        typedRow.classList.toggle('is-playing', on);
+        typedBtn.setAttribute('aria-label', typedBtn.getAttribute(on ? 'data-pause' : 'data-play'));
       };
-      setTimeout(tick, 2600);
+      var tick = function () {
+        var wait = deleting ? 28 : 55;
+        pos += deleting ? -1 : 1;
+        if (deleting && pos <= 0) { deleting = false; i = (i + 1) % list.length; }
+        else if (!deleting && pos >= list[i].length) {
+          if (i === 0) { setTyping(false); return; }
+          deleting = true; wait = 2400;
+        }
+        el.textContent = list[i].slice(0, pos);
+        timer = setTimeout(tick, wait);
+      };
+      typedBtn.addEventListener('click', function () { setTyping(!typedRow.classList.contains('is-playing'), 200); });
+      calm.addEventListener('change', function () { if (calm.matches) setTyping(false); });
+      setTyping(true, 2600);
     }
 
     // Copy email.
@@ -535,8 +560,12 @@ const stats = [
         minibar.inert = !past;
       }
       if (pinned || !secs.length) return;
-      var line = window.innerHeight * 0.3, cur = null;
-      secs.forEach(function (s) { if (s.getBoundingClientRect().top <= line) cur = s.id; });
+      // The lowest section that has passed the reading line, by its place on screen.
+      var line = window.innerHeight * 0.3, cur = null, lowest = -Infinity;
+      secs.forEach(function (s) {
+        var top = s.getBoundingClientRect().top;
+        if (top <= line && top > lowest) { lowest = top; cur = s.id; }
+      });
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) cur = secs[secs.length - 1].id;
       setActive(cur);
     };
@@ -553,15 +582,26 @@ const stats = [
 
     // View switch: all, QA or IT GRC. The head script in Base.astro applies the saved or linked view
     // before first paint. Here the radios follow it and change it.
+    // IT GRC shows Research before Work with CSS order. The HTML follows, in the page and in both section
+    // menus, so the Tab key and screen readers go in the order that is on screen.
+    var sortHtml = function (v) {
+      [['#work', '#research'], ['.rail .nav-work', '.rail .nav-research'], ['.sheet .nav-work', '.sheet .nav-research']].forEach(function (pair) {
+        var work = document.querySelector(pair[0]), research = document.querySelector(pair[1]);
+        var first = v === 'grc' ? research : work, second = v === 'grc' ? work : research;
+        if (first.nextElementSibling !== second) second.before(first);
+      });
+    };
     var radios = document.querySelectorAll('.views input[name="view"]');
     var setView = function (v) {
       root.setAttribute('data-view', v);
+      sortHtml(v);
       try { localStorage.setItem('view', v); } catch (e) {}
       var url = new URL(location.href);
       if (v === 'all') url.searchParams.delete('view'); else url.searchParams.set('view', v);
       history.replaceState(null, '', url);
       compute();
     };
+    sortHtml(root.getAttribute('data-view'));
     radios.forEach(function (r) {
       r.checked = r.value === (root.getAttribute('data-view') || 'all');
       r.addEventListener('change', function () { if (r.checked) setView(r.value); });

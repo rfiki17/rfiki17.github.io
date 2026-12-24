@@ -1,0 +1,33 @@
+---
+// The stages of a case study as squares on one line. A real list with real text, so it wraps on
+// phones, prints, translates and reads out in order. The line is drawn once when it scrolls into view.
+import type { Lang } from '../data/cv';
+import type { CaseFlow } from '../data/cases';
+
+interface Props { lang: Lang; flow: CaseFlow }
+const { lang, flow } = Astro.props;
+const t = (x: { en: string; id: string }) => x[lang];
+---
+<figure class:list={['flow', 'draw', { 'flow-long': flow.steps.length > 6 }]}>
+  <ol role="list">
+    {flow.steps.map((s, i) => (
+      <li class={s.state && `is-${s.state}`} style={`--i:${i}`}>
+        <span class="flow-name">{t(s.label)}</span>
+        {s.note && <span class="flow-note">{t(s.note)}</span>}
+      </li>
+    ))}
+  </ol>
+  <figcaption>{t(flow.caption)}</figcaption>
+</figure>
+
+<script is:inline>
+  (function () {
+    var flow = document.querySelector('.flow.draw');
+    if (!flow) return;
+    if (!('IntersectionObserver' in window)) { flow.classList.add('in'); return; }
+    var io = new IntersectionObserver(function (es) {
+      if (es.some(function (e) { return e.isIntersecting; })) { flow.classList.add('in'); io.disconnect(); }
+    }, { threshold: 0.3 });
+    io.observe(flow);
+  })();
+</script>

@@ -8,14 +8,21 @@ Extra v2 content (hero, about, what I do, research, leadership, training, prefil
 
 ## Stack
 
-- [Astro](https://astro.build) static site, zero client framework. Small inline scripts handle the theme switch, the reveal and typing animations (off with reduced motion), the section menu on the right from 1200 px, the back-to-top button below 1200 px, email copy and the download dialog.
+- [Astro](https://astro.build) static site, zero client framework. Small inline scripts handle the theme switch, the reveal and typing animations (off with reduced motion), the photo slideshow, the section menu on the right from 1200 px, the back-to-top button below 1200 px, email copy and the download dialog.
+- The typing line and the photo slideshow start by themselves, so both have a pause button and both stop after one round (WCAG 2.2.2). With reduced motion nothing starts by itself.
+- Drawings (`src/components/Pictogram.astro`), stage diagrams in the case studies (`src/components/FlowDiagram.astro`) and icons (`src/data/icons.ts`) are inline SVG and CSS in the theme colors. No icon library.
 - Archivo variable font (width and weight axes) self-hosted through Fontsource for the site, IBM Plex Sans for the ATS PDFs. No third-party font requests.
 - Light and dark theme. The OS setting decides until the visitor presses the theme button, then the choice is kept in `localStorage`. Print stylesheet for a one-column PDF.
-- Photos in `public/img/` are resized WebP files with metadata stripped.
+- Photos in `public/img/` are resized WebP files with metadata stripped. An award photo needs three widths: `-800` (the one phones take), `-1200` and `-1600`. A certificate needs `-1600` for the photo viewer and `-thumb` (264 px high) for its card.
 
 ## Edit the content
 
 All text lives in `src/data/cv.ts`. Every string has an `en` and an `id` version. Layout is in `src/components/Cv.astro`, styles in `src/styles/global.css`.
+
+- Slideshow: every photo of an award in `achievements` (`src/data/cv.ts`) becomes a slide, with its alt text as the caption.
+- Drawings: `pic` in `whatIDo` and `projectPics` in `src/data/v2.ts` say which drawing goes with which card or featured project.
+- Stage diagrams: `flow` of a case study in `src/data/cases.ts`.
+- Numbers in the hero are counted from the data. The QA view shows the systems with Playwright automation instead of the GRC case studies, which it hides.
 
 ## Run locally
 
@@ -46,6 +53,9 @@ The Download CV button opens a two-step dialog: 1. language (English or Bahasa I
 - print layout hides screen-only controls
 - no serious or critical axe violations (WCAG 2.2 A/AA), contrast in both themes, theme switch and its saved choice
 - achievement photos load with alt text, GRC focus and ISACA membership in the header
+- the typing line and the slideshow pause, stop after one round and never move the page, also when the web font arrives late, nothing starts by itself with reduced motion, photos and drawings are there without JavaScript (`tests/motion.spec.ts`)
+- the QA view hides the case studies together with their number and heading, the IT GRC view puts them before the projects on screen, in the HTML and in the section menu, which marks the section being read (`tests/features.spec.ts`)
+- the stage diagrams are complete and every certificate card shows its certificates (`tests/cases.spec.ts`)
 - the 4 PDFs are served and have at most 2 pages, the print pages use the ATS section order with no grid or columns, the business phone appears on the site and in the PDFs (`tests/pdf.spec.ts`)
 - the download dialog preselects the page language, every language and CV type pair points to an existing file, the download starts, Escape and Cancel close it, it fits the viewport and passes axe (`tests/download-dialog.spec.ts`)
 

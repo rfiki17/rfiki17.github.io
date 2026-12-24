@@ -82,6 +82,18 @@ test.describe('view switch', () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
+  test('QA replaces the case study count and heading, All brings them back', async ({ page }) => {
+    await page.goto('/?view=qa');
+    const stats = page.locator('.hero .stats .stat:visible');
+    const automated = page.locator('#work .item.project').filter({ has: page.locator('.stack', { hasText: 'Playwright' }) });
+    await expect(stats.locator('dt')).toHaveText(['3+', '17', 'Top 10', String(await automated.count())]);
+    await expect(stats.last()).toContainText('Playwright test automation');
+    await expect(page.locator('#research').getByRole('heading', { level: 2 })).toHaveAccessibleName('Research');
+    await page.locator('.view-opt', { hasText: 'All' }).click();
+    await expect(stats.locator('dt')).toHaveText(['3+', '17', 'Top 10', '5']);
+    await expect(page.locator('#research').getByRole('heading', { level: 2 })).toHaveAccessibleName('Research and case studies');
+  });
+
   test('IT GRC puts research and case studies before projects, also in the section menu', async ({ page }) => {
     await page.goto('/');
     expect(await top(page, 'work')).toBeLessThan(await top(page, 'research'));
@@ -92,6 +104,26 @@ test.describe('view switch', () => {
       const order = (id: string) => page.locator(`${menu} li.nav-${id}`).evaluate((li) => Number(getComputedStyle(li).order));
       expect(await order('research')).toBeLessThan(await order('work'));
     }
+  });
+
+  test('IT GRC: the HTML follows the order on screen, and the section menu marks the section being read', async ({ page }) => {
+    const sections = () => page.locator('main > section.s').evaluateAll((els) => els.map((e) => e.id));
+    const menu = (sel: string) => page.locator(`${sel} a`).evaluateAll((els) => els.map((e) => e.getAttribute('href')!.slice(1)));
+    await page.goto('/?view=grc');
+    const grc = await sections();
+    expect(grc.indexOf('research')).toBe(grc.indexOf('work') - 1);
+    expect(await menu('.rail')).toEqual(grc);
+    expect(await menu('#sections-sheet')).toEqual(grc);
+    // Both menus get the mark. The sheet is checked because it is in the page at every width.
+    for (const id of grc.slice(0, -2)) {
+      await page.evaluate((i) => window.scrollTo(0, document.getElementById(i)!.getBoundingClientRect().top + window.scrollY - 20), id);
+      await expect(page.locator('#sections-sheet a[aria-current]')).toHaveAttribute('href', `#${id}`);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator('.view-opt', { hasText: 'All' }).click();
+    const all = await sections();
+    expect(all.indexOf('work')).toBe(all.indexOf('research') - 1);
+    expect(await menu('#sections-sheet')).toEqual(all);
   });
 
   test('a ?view= link opens in that view and the choice is remembered', async ({ page }) => {

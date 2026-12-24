@@ -26,7 +26,8 @@
 * { box-sizing: border-box; }
 /* The hidden attribute always wins over component display rules (.tap, .chip and so on). */
 [hidden] { display: none !important; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+/* The top 64 px stay free for the compact bar (.minibar): section links and keyboard focus stop below it. */
+html { scroll-behavior: smooth; scroll-padding-top: 64px; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--fg);
   font-family: var(--font); font-size: 1.0625rem; line-height: 1.6;
@@ -70,12 +71,28 @@ a { color: inherit; }
 html.js .name .line > span { transform: translateY(105%); }
 html.js.loaded .name .line > span { transform: translateY(0); transition: transform 900ms cubic-bezier(.16,1,.3,1); }
 html.js.loaded .name .line:nth-child(2) > span { transition-delay: 110ms; }
+/* Typing line and its pause button, which stands right after the longest phrase. */
+.typed-row { --typed: clamp(1.3rem, 2.7vw, 2rem); display: flex; align-items: flex-start; gap: 6px; margin: 28px 0 0; }
 .typed {
-  margin: 28px 0 0; font-size: clamp(1.3rem, 2.7vw, 2rem); line-height: 1.25; font-weight: 500;
-  font-stretch: 94%; letter-spacing: -0.015em; max-width: 24em; min-height: 2.5em;
+  margin: 0; font-size: var(--typed); line-height: 1.25; font-weight: 500;
+  font-stretch: 94%; letter-spacing: -0.015em; max-width: 24em; min-width: 0; min-height: 2.5em; display: grid;
 }
-.caret { display: inline-block; width: 2px; height: 1em; background: var(--accent); vertical-align: -0.12em; margin-left: 3px; animation: blink 1s steps(1) infinite; }
+/* All phrases share one cell, so the line is always as tall as its tallest phrase. */
+.typed > span { grid-area: 1 / 1; }
+.typed-size { visibility: hidden; }
+/* Phones: a third line runs into the space below, which is larger here, and takes no height of its own. Archivo
+   often arrives after the first paint, and the fallback font can need that third line where Archivo needs two. */
+@media (max-width: 480px) {
+  .typed > span { margin-bottom: -1.25em; }
+  .typed-row { padding-bottom: 12px; }
+}
+.caret, .typed-size::after { content: ""; display: inline-block; width: 2px; height: 1em; background: var(--accent); vertical-align: -0.12em; margin-left: 3px; }
+.is-playing .caret { animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
+/* Quiet next to the name: no ring until it is pointed at. The icon, not its 44 px target, ends at the column edge. */
+.typed-play { flex: none; margin: calc((var(--typed) * 1.25 - 44px) / 2) -13px 0 0; color: var(--muted); }
+.typed-play:not(:hover) { border-color: transparent; }
+.typed-play:hover { color: var(--fg); }
 .hero-row { display: grid; gap: 28px; margin-top: 40px; grid-template-columns: 1fr; }
 .intro { margin: 0 0 16px; color: var(--text); max-width: 48ch; }
 .hero-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
@@ -89,7 +106,7 @@ html.js.loaded .name .line:nth-child(2) > span { transition-delay: 110ms; }
 .link.small { font-size: 0.95rem; padding-top: 6px; }
 
 /* sections */
-section.s { border-top: 1px solid var(--rule); padding: 72px 0 80px; scroll-margin-top: 64px; }
+section.s { border-top: 1px solid var(--rule); padding: 72px 0 80px; }
 .s h2 { margin: 0 0 40px; font-weight: 700; font-stretch: 86%; font-size: clamp(2rem, 5.5vw, 3.6rem); line-height: 1; letter-spacing: -0.035em; }
 .statement { margin: 0 0 36px; font-size: clamp(1.25rem, 2.6vw, 1.9rem); line-height: 1.25; font-weight: 500; font-stretch: 94%; letter-spacing: -0.015em; max-width: 26em; }
 /* Portrait in About: above the text on phones, on the right of it from 900 px. */
@@ -142,24 +159,52 @@ section.s { border-top: 1px solid var(--rule); padding: 72px 0 80px; scroll-marg
 .trio h3 { margin: 0 0 8px; font-size: 1.15rem; font-weight: 600; font-stretch: 94%; }
 .trio p { margin: 0; color: var(--text); max-width: 42ch; }
 .trio .stack { margin-top: 10px; }
+.trio .pic { margin-bottom: 22px; }
 
-/* photos */
-.shots { display: grid; gap: 12px; margin-top: 16px; grid-template-columns: 1fr; max-width: 700px; }
-@media (min-width: 520px) { .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.shots:has(> .shot:only-child) { grid-template-columns: minmax(0, 340px); }
-@media (min-width: 640px) { .shots:has(> .shot:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.shot { margin: 0; }
-.shot a { display: block; }
-.shot img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; }
+/* Photo slideshow (PhotoSlides.astro). The strip scrolls and snaps by itself, the script adds buttons and bars.
+   From 900 px the caption stands next to the photo and the buttons under the caption. */
+.shots { position: relative; display: flow-root; margin-bottom: 40px; }
+/* The 6 px around the strip keep the focus ring of a photo in sight. */
+.shots-strip {
+  list-style: none; margin: -6px; padding: 6px; display: flex; gap: 36px;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding: 0 6px;
+}
+html.js .shots-strip { scrollbar-width: none; }
+html.js .shots-strip::-webkit-scrollbar { display: none; }
+.shots-strip > li { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; }
+.shot { margin: 0; display: grid; gap: 14px; }
+.shot a, .shot picture { display: block; }
+.shot a:focus-visible { outline-offset: 3px; }
+.shot img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; background: var(--rule); }
+.shot figcaption { display: grid; gap: 4px; align-content: start; }
+.shot-text { max-width: 46ch; color: var(--text); }
+.shots-ctl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 16px; }
+html:not(.js) .shots-ctl { display: none; }
+.shots-bars { flex: 1 0 100%; display: flex; gap: 6px; }
+.shots-bar { flex: 1; height: 3px; background: var(--rule); }
+.shots-bar i { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; }
+.shots-bar.is-past i, .shots-bar.is-on i { transform: none; }
+.shots.is-playing .shots-bar.is-on i { animation: shot-time 6s linear forwards; }
+.shots.is-playing.is-held .shots-bar.is-on i { animation-play-state: paused; }
+@keyframes shot-time { from { transform: scaleX(0); } }
+.shots-count { font-size: 0.9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shots-btns { display: flex; gap: 8px; }
+@media (min-width: 900px) {
+  .shot { grid-template-columns: 2fr 1fr; gap: 36px; }
+  .shots-ctl { position: absolute; right: 0; bottom: 0; width: calc((100% - 36px) / 3); margin: 0; }
+}
+/* Phones on their side: the photo stays lower than the screen. */
+@media (max-width: 899px) and (max-height: 500px) { .shots { max-width: 420px; } }
 
 /* contact */
 .contact-list { list-style: none; padding: 0; margin: 0; max-width: 560px; }
-.contact-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px 20px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--rule); }
+.contact-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--rule); }
 .contact-list li:last-child { border-bottom: 1px solid var(--rule); }
-.contact-list > li > span:first-child { color: var(--muted); }
+.contact-list > li > span:first-child { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); }
+.ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .contact-list a { text-decoration: none; font-weight: 500; transition: color 200ms; overflow-wrap: anywhere; }
 .contact-list a:hover { color: var(--accent); }
-.contact-list .val { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.contact-list .val { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; margin-left: auto; }
 .copy {
   justify-content: center; font: inherit; font-size: 0.85rem; color: var(--fg); background: none;
   border: 1px solid var(--rule); border-radius: 999px; padding: 0 14px; cursor: pointer; transition: border-color 200ms;
@@ -185,7 +230,42 @@ html.js .reveal.in { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   html.js .name .line > span, html.js .reveal { transform: none !important; opacity: 1 !important; transition: none !important; }
-  .caret { animation: none; }
+  .typed-play { display: none; }
+}
+
+/* Drawings (Pictogram.astro). Text colour for the work, the accent for the one point that matters. */
+.pic { display: block; max-width: 100%; height: auto; overflow: visible; fill: none; stroke: var(--fg); stroke-width: 2; }
+.pic .soft { stroke: var(--muted); stroke-width: 1.5; }
+.pic .hollow { fill: var(--bg); }
+.pic .fill { fill: var(--fg); stroke: none; }
+.pic .key { stroke: var(--accent); }
+.pic .key.fill { fill: var(--accent); stroke: none; }
+.pic .inv { stroke: var(--bg); }
+.pic .hit { stroke-width: 5; }
+.featured .pic { margin: 20px 0 10px; }
+/* Drawn once, when they scroll into view: .ln is a line that draws itself, .pop appears, .mv and .mvx move
+   into place, .d1 to .d6 come later. Without JS, with reduced motion and on paper the finished drawing shows. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  html.js .draw .ln { stroke-dasharray: 1 2; transition: stroke-dashoffset 700ms ease-out; }
+  html.js .draw:not(.in) .ln { stroke-dashoffset: 1.01; }
+  html.js .draw .pop { transform-box: fill-box; transform-origin: center; transition: opacity 200ms, transform 400ms cubic-bezier(.16,1,.3,1); }
+  html.js .draw:not(.in) .pop { opacity: 0; transform: scale(0.3); }
+  html.js .draw .mv, html.js .draw .mvx { transition: transform 900ms cubic-bezier(.16,1,.3,1), opacity 200ms; }
+  html.js .draw .mv { transition-delay: 600ms; }
+  html.js .draw:not(.in) .mv { transform: translate(34px, -34px); }
+  html.js .draw:not(.in) .mvx { transform: translateX(-32px); opacity: 0; }
+  html.js .draw .d1 { transition-delay: 150ms; }
+  html.js .draw .d2 { transition-delay: 300ms; }
+  html.js .draw .d3 { transition-delay: 450ms; }
+  html.js .draw .d4 { transition-delay: 600ms; }
+  html.js .draw .d5 { transition-delay: 750ms; }
+  html.js .draw .d6 { transition-delay: 900ms; }
+}
+/* Forced colours leave SVG colours alone and empty the progress bars, so both take the system colours here. */
+@media (forced-colors: active) {
+  .pic { --fg: CanvasText; --bg: Canvas; --muted: CanvasText; --accent: Highlight; }
+  .shots-bar { background: GrayText; }
+  .shots-bar i { background: Highlight; }
 }
 
 .item ul.links { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; max-width: none; }
@@ -268,6 +348,14 @@ html:not(.js) .minibar { display: none; }
   .share-top .share-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
+/* Round icon buttons: pause, play, previous, next. */
+.ctl { width: 44px; padding: 0; }
+.ctl svg { width: 18px; height: 18px; margin: 0; }
+.ctl:active { background: var(--bg-2); }
+.ctl .i-pause, .is-playing > .ctl .i-play, .is-playing .shots-btns .i-play { display: none; }
+.is-playing > .ctl .i-pause, .is-playing .shots-btns .i-pause { display: block; }
+html:not(.js) .ctl { visibility: hidden; }
+
 /* View switch (All / QA / IT GRC) in the hero. */
 .views { border: 0; margin: 0; padding: 0; min-width: 0; }
 .views legend { padding: 0; margin-bottom: 8px; font-size: 0.85rem; color: var(--muted); }
@@ -279,13 +367,14 @@ html:not(.js) .minibar { display: none; }
 .views-hint { margin: 8px 0 0; font-size: 0.85rem; color: var(--muted); max-width: 44ch; }
 html:not(.js) .views { display: none; }
 
-/* Views. GRC: research and case studies come before projects. QA: governance case studies hidden. */
+/* Views. GRC: research and case studies come before projects (Cv.astro moves the HTML along). QA: governance
+   case studies hidden, together with their number in the hero and their half of the heading. */
 main { display: flex; flex-direction: column; }
 .rail ol, .sheet ol { display: flex; flex-direction: column; }
 [data-view="grc"] #work, [data-view="grc"] .nav-work { order: 2; }
 [data-view="grc"] #leadership, [data-view="grc"] #certs, [data-view="grc"] #education, [data-view="grc"] #skills, [data-view="grc"] #contact,
 [data-view="grc"] .nav-leadership, [data-view="grc"] .nav-certs, [data-view="grc"] .nav-education, [data-view="grc"] .nav-skills, [data-view="grc"] .nav-contact { order: 3; }
-[data-view="qa"] .grc-case, [data-view="qa"] .grc-note { display: none; }
+[data-view="qa"] .grc-case, [data-view="qa"] .grc-note, [data-view="qa"] .not-qa, html:not([data-view="qa"]) .qa-only { display: none; }
 
 /* Featured projects and the rest behind "Show more". */
 .meta .domain { display: block; margin-top: 2px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; }
@@ -368,7 +457,7 @@ main { display: flex; flex-direction: column; }
 .avail a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; }
 .avail a:hover { color: var(--fg); }
 .avail-dot { width: 9px; height: 9px; border-radius: 50%; background: #2E8B57; box-shadow: 0 0 0 4px color-mix(in srgb, #2E8B57 22%, transparent); flex: none; }
-.avail-card { margin: 0 0 28px; padding: 20px 22px; border: 1px solid var(--rule); border-radius: 10px; background: var(--bg-2); max-width: 44rem; scroll-margin-top: 80px; }
+.avail-card { margin: 0 0 28px; padding: 20px 22px; border: 1px solid var(--rule); border-radius: 10px; background: var(--bg-2); max-width: 44rem; scroll-margin-top: 16px; }
 .avail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .avail-head h3 { margin: 0; font-size: 1.15rem; font-weight: 700; font-stretch: 90%; }
 .avail-status { display: inline-flex; align-items: center; gap: 10px; font-size: 0.9rem; font-weight: 600; }
@@ -381,7 +470,13 @@ main { display: flex; flex-direction: column; }
 /* Certificate proof */
 .cert-no { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
 .cert-no span { color: var(--fg); }
-.cert-proof { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 4px; }
+/* Small views of the certificates (files are 264 px high, shown at 132) at the foot of the cards. */
+.cert { display: flex; flex-direction: column; }
+.cert-thumbs { display: flex; gap: 12px; margin-top: auto; padding-top: 12px; }
+.cert-thumbs a { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; text-decoration: none; }
+.cert-thumbs img { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 3px; background: var(--rule); transition: border-color 200ms; }
+.cert-thumbs a:hover img { border-color: var(--fg); }
+.cert-thumbs a:hover .link { color: var(--accent); border-color: var(--accent); }
 
 /* Case study pages */
 .case { padding: 24px 0 64px; }
@@ -391,6 +486,36 @@ main { display: flex; flex-direction: column; }
 .case-facts > div { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--rule); }
 .case-facts dt { font-size: 0.85rem; color: var(--muted); }
 .case-facts dd { margin: 2px 0 0; }
+/* Stages of a case study (FlowDiagram.astro): squares on a line, downwards on phones, across from 640 px.
+   Made of borders, so it also prints and shows in forced colours. */
+.flow { margin: 0 0 44px; }
+.flow ol { list-style: none; margin: 0; padding: 0; display: grid; }
+.flow li { position: relative; padding: 0 0 18px 34px; }
+.flow li::before { content: ""; box-sizing: border-box; position: absolute; z-index: 1; left: 3px; top: 7px; width: 12px; height: 12px; border: 6px solid var(--fg); background: var(--bg); }
+.flow li:not(:last-child)::after { content: ""; position: absolute; left: 8px; top: 13px; height: 100%; border-left: 2px solid var(--fg); }
+.flow .is-other::before { border-width: 2px; }
+.flow .is-end::before { left: 0; top: 4px; width: 18px; height: 18px; border: 9px solid var(--accent); }
+.flow .is-end:not(:last-child)::after { border-left-style: dashed; border-left-color: var(--muted); }
+.flow .is-off::before { border: 2px dashed var(--muted); }
+.flow .is-off .flow-name { color: var(--muted); }
+.flow-name { display: block; line-height: 1.35; font-weight: 600; font-stretch: 94%; }
+.flow-note { display: block; font-size: 0.875rem; line-height: 1.4; color: var(--muted); }
+.flow figcaption { margin-top: 20px; max-width: 62ch; font-size: 0.92rem; color: var(--muted); }
+@media (min-width: 640px) {
+  .flow ol { grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 30px; }
+  .flow-long ol { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .flow li { padding: 30px 14px 0 0; }
+  .flow li::before { left: 0; top: 3px; }
+  .flow li:not(:last-child)::after { left: 0; top: 8px; width: 100%; height: 0; border-left: 0; border-top: 2px solid var(--fg); }
+  .flow .is-end::before { top: 0; }
+  .flow .is-end:not(:last-child)::after { border-top-style: dashed; border-top-color: var(--muted); }
+}
+@media (min-width: 900px) { .flow-long ol { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media screen and (prefers-reduced-motion: no-preference) {
+  html.js .flow li::before { transition: transform 260ms ease-out calc(var(--i) * 110ms); }
+  html.js .flow li::after { transform-origin: 0 0; transition: transform 260ms ease-out calc(var(--i) * 110ms); }
+  html.js .flow:not(.in) li::before, html.js .flow:not(.in) li::after { transform: scale(0); }
+}
 .case-section { border-top: 1px solid var(--rule); padding: 36px 0; display: grid; gap: 12px; }
 .case-section h2 { margin: 0; font-size: 1.5rem; font-weight: 700; font-stretch: 86%; letter-spacing: -0.02em; }
 .case-section p, .case-section li { color: var(--text); max-width: 66ch; }
@@ -432,7 +557,7 @@ main { display: flex; flex-direction: column; }
 /* Ctrl+P on the website: a plain one-column print. The ATS PDFs are the proper print version. */
 @media print {
   :root { --bg: #fff; --fg: #000; --muted: #333; --rule: #bbb; --accent: #000; }
-  .top nav, .tools, .skip, .shots, .portrait, .rail, .to-top, .minibar, .sheet, .share, .lightbox, .views, .more-projects > summary, .cv-dialog, .typed, .hero-row > div:last-child { display: none !important; }
+  .top nav, .tools, .skip, .shots, .portrait, .rail, .to-top, .minibar, .sheet, .share, .lightbox, .views, .more-projects > summary, .cv-dialog, .typed-row, .hero-row > div:last-child, .pic, .ico, .cert-thumbs img { display: none !important; }
   .name { font-size: 40pt; }
   html.js .name .line > span, html.js .reveal { transform: none !important; opacity: 1 !important; }
   section.s { padding: 18px 0; break-inside: auto; }

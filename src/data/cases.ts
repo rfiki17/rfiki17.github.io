@@ -3,6 +3,13 @@
 // Every number here was measured on a real run. Do not round them up.
 type T = { en: string; id: string };
 
+// The stages of a case study in order, drawn by FlowDiagram.astro. The words repeat the text below them.
+// state: 'end' is where the automated run finishes, 'off' is a stage it leaves out, 'other' is in the vendor portal.
+export type CaseFlow = {
+  caption: T;
+  steps: { label: T; note?: T; state?: 'end' | 'off' | 'other' }[];
+};
+
 export type CaseStudyPage = {
   slug: string;
   project: string; // matches Project.name in cv.ts, to link from the Work section
@@ -10,6 +17,7 @@ export type CaseStudyPage = {
   title: T;
   summary: T;
   facts: { label: T; value: T }[];
+  flow: CaseFlow;
   sections: { heading: T; paras?: T[]; bullets?: T[] }[];
   results: { value: string; label: T }[];
   stack: string[];
@@ -34,6 +42,16 @@ export const caseStudies: CaseStudyPage[] = [
       { label: { en: 'When', id: 'Waktu' }, value: { en: 'November 2026', id: 'November 2026' } },
       { label: { en: 'Environment', id: 'Lingkungan' }, value: { en: 'Development environment, payment sandbox', id: 'Lingkungan development, sandbox pembayaran' } },
     ],
+    flow: {
+      caption: { en: 'The booking flow and where the automated run stops.', id: 'Alur booking dan titik berhenti run otomatis.' },
+      steps: [
+        { label: { en: 'Availability', id: 'Ketersediaan' }, note: { en: 'new middleware', id: 'middleware baru' } },
+        { label: { en: 'Pricing', id: 'Harga' }, note: { en: 'new middleware', id: 'middleware baru' } },
+        { label: { en: 'Booking', id: 'Booking' }, note: { en: 'new middleware', id: 'middleware baru' } },
+        { label: { en: 'Held booking', id: 'Booking ditahan' }, note: { en: 'the run stops here', id: 'run berhenti di sini' }, state: 'end' },
+        { label: { en: 'Payment', id: 'Pembayaran' }, note: { en: 'not run, the hold expires on its own', id: 'tidak dijalankan, booking batal sendiri' }, state: 'off' },
+      ],
+    },
     sections: [
       {
         heading: { en: 'The problem', id: 'Masalahnya' },
@@ -113,6 +131,25 @@ export const caseStudies: CaseStudyPage[] = [
       { label: { en: 'When', id: 'Waktu' }, value: { en: 'October 2026', id: 'Oktober 2026' } },
       { label: { en: 'Environment', id: 'Lingkungan' }, value: { en: 'Development environment, staff back office and vendor portal', id: 'Lingkungan development, back office staf dan portal vendor' } },
     ],
+    flow: {
+      caption: {
+        en: 'The 11 stages of one request. Sourcing and the owner estimate must be approved before the workplan.',
+        id: '11 tahap untuk satu permintaan. Sourcing dan owner estimate harus disetujui sebelum workplan.',
+      },
+      steps: [
+        { label: { en: 'Requisition', id: 'Requisition' } },
+        { label: { en: 'Assignment', id: 'Assignment' } },
+        { label: { en: 'Sourcing', id: 'Sourcing' } },
+        { label: { en: 'Owner estimate', id: 'Owner estimate' } },
+        { label: { en: 'Workplan', id: 'Workplan' } },
+        { label: { en: 'Invitation', id: 'Undangan' } },
+        { label: { en: 'Vendor bidding', id: 'Penawaran vendor' }, note: { en: 'vendor portal', id: 'portal vendor' }, state: 'other' },
+        { label: { en: 'Evaluation', id: 'Evaluasi' } },
+        { label: { en: 'Auction', id: 'Lelang' } },
+        { label: { en: 'Final result', id: 'Hasil akhir' } },
+        { label: { en: 'Winner announcement', id: 'Pengumuman pemenang' }, note: { en: 'published', id: 'dipublikasikan' }, state: 'end' },
+      ],
+    },
     sections: [
       {
         heading: { en: 'The problem', id: 'Masalahnya' },

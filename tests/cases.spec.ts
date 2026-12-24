@@ -4,8 +4,8 @@ import AxeBuilder from '@axe-core/playwright';
 // Case study pages, the availability card and the certificate proof links.
 
 const cases = [
-  { slug: 'booking-middleware-regression', project: 'B2B Agent Platform' },
-  { slug: 'procurement-approval-chain', project: 'E-Procurement' },
+  { slug: 'booking-middleware-regression', project: 'B2B Agent Platform', stages: 5, end: 4 },
+  { slug: 'procurement-approval-chain', project: 'E-Procurement', stages: 11, end: 11 },
 ];
 
 for (const c of cases) {
@@ -19,6 +19,9 @@ for (const c of cases) {
       await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute('href', `https://rfiki17.github.io/case-studies/${c.slug}/`);
       await expect(page.locator('link[rel="alternate"][hreflang="id"]')).toHaveAttribute('href', `https://rfiki17.github.io/id/case-studies/${c.slug}/`);
       await expect(page.locator('.case-results .stat')).toHaveCount(4);
+      // The stages as a diagram, with the stage where the automated run finishes.
+      await expect(page.locator('.flow li')).toHaveCount(c.stages);
+      await expect(page.locator(`.flow li:nth-child(${c.end})`)).toHaveClass(/is-end/);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
       const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
@@ -67,4 +70,22 @@ test('certificates show their numbers, the issuer check link and the certificate
   await certs.filter({ hasText: 'TOEIC' }).getByRole('link', { name: 'View certificate' }).click();
   await expect(lb.locator('.lb-next')).toBeHidden();
   await expect(lb.locator('figcaption')).toContainText('date of birth hidden');
+});
+
+test('certificate cards show a small view of every certificate, each opens its own image', async ({ page }) => {
+  await page.goto('/');
+  const thumbs = page.locator('#certs .cert-thumbs img');
+  await expect(thumbs).toHaveCount(5);
+  const width = page.viewportSize()!.width;
+  for (let i = 0; i < 5; i++) {
+    const img = thumbs.nth(i);
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    const box = (await img.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+  }
+  const second = page.locator('#certs .cert').filter({ hasText: 'Taalenta' }).getByRole('link').nth(1);
+  await expect(second).toHaveAccessibleName(/COBIT/);
+  await second.click();
+  await expect(page.locator('#lightbox figcaption')).toContainText('(2/2)');
 });

@@ -53,8 +53,20 @@ export const aboutCols: T[] = [
   },
 ];
 
-export const whatIDo: { title: T; body: T; stack: string }[] = [
+// Drawings in Pictogram.astro: one per field in "What I do", one per featured project.
+export type PicName = 'tests' | 'risk' | 'airmf' | 'booking' | 'route' | 'procure' | 'document';
+
+// Keys are Project.name in cv.ts.
+export const projectPics: Record<string, PicName> = {
+  'B2B Agent Platform': 'booking',
+  'Aerotrans Transport Management System': 'route',
+  'E-Procurement': 'procure',
+  'ADAMS Smart Document': 'document',
+};
+
+export const whatIDo: { pic: PicName; title: T; body: T; stack: string }[] = [
   {
+    pic: 'tests',
     title: { en: 'Software testing', id: 'Pengujian perangkat lunak' },
     body: {
       en: 'Release testing for 17 systems: OTA integrations, B2B booking, e-procurement, loyalty, transport management, document management and a healthcare ERP.',
@@ -63,6 +75,7 @@ export const whatIDo: { title: T; body: T; stack: string }[] = [
     stack: 'Playwright, Postman, JMeter, Jira, Kiwi TCMS',
   },
   {
+    pic: 'risk',
     title: { en: 'Governance and risk', id: 'Tata kelola dan risiko' },
     body: {
       en: 'Framework-based assessment of information security risk, IT governance capability and enterprise architecture.',
@@ -71,6 +84,7 @@ export const whatIDo: { title: T; body: T; stack: string }[] = [
     stack: 'COBIT 2019, ISO/IEC 27001, 27005, NIST CSF, TOGAF',
   },
   {
+    pic: 'airmf',
     title: { en: 'AI risk management', id: 'Manajemen risiko AI' },
     body: {
       en: 'Research on how ready a software development organisation is to manage the risks of AI adoption, presented at IDLS 2026.',
@@ -244,7 +258,8 @@ export const ui2 = {
   seeWork: { en: 'See selected work', id: 'Lihat proyek pilihan' },
   whatIDo: { en: 'What I do', id: 'Bidang kerja' },
   work: { en: 'Work', id: 'Proyek' },
-  research: { en: 'Research and case studies', id: 'Riset dan studi kasus' },
+  research: { en: 'Research', id: 'Riset' },
+  andCases: { en: 'and case studies', id: 'dan studi kasus' }, // heading above, left out in the QA view
   leadership: { en: 'Leadership', id: 'Kepemimpinan' },
   copy: { en: 'Copy', id: 'Salin' },
   copied: { en: 'Copied', id: 'Tersalin' },
@@ -261,11 +276,13 @@ export const ui2 = {
 };
 
 // Numbers in the hero. Values that come from the data (project and case study counts) are filled in Cv.astro.
+// The QA view hides the case studies, so there "automated" takes the place of "grc".
 export const heroStats = {
   years: { value: '3+', label: { en: 'years of software testing at PT Aero Systems Indonesia', id: 'tahun pengujian perangkat lunak di PT Aero Systems Indonesia' } },
   systems: { label: { en: 'systems tested across aviation, travel, procurement and healthcare', id: 'sistem diuji di bidang penerbangan, perjalanan, pengadaan, dan kesehatan' } },
   gama: { value: 'Top 10', label: { en: 'of 60+ graduate teams worldwide, BRI GAMA IBCC 2026', id: 'dari 60+ tim pascasarjana dunia, BRI GAMA IBCC 2026' } },
   grc: { label: { en: 'IT GRC case studies with COBIT 2019, ISO/IEC 27001 and 27005, TOGAF and ITIL', id: 'studi kasus IT GRC dengan COBIT 2019, ISO/IEC 27001 dan 27005, TOGAF, dan ITIL' } },
+  automated: { label: { en: 'of these systems have Playwright test automation', id: 'sistem di antaranya memakai otomasi uji Playwright' } },
 };
 
 // View switch: everything, or the QA or IT GRC angle. Also read from ?view= so a shared link opens in that view.
@@ -321,4 +338,14 @@ export const ui4 = {
   verify: { en: 'Verify with issuer', id: 'Verifikasi ke penerbit' },
   viewCert: { en: 'View certificate', id: 'Lihat sertifikat' },
   viewCerts: { en: 'View certificates ({n})', id: 'Lihat sertifikat ({n})' },
+};
+
+// Labels for the parts that move: the typing line and the photo slideshow.
+export const ui5 = {
+  photos: { en: 'Photos of the achievements', id: 'Foto pencapaian' },
+  photoOf: { en: 'Photo {i} of {n}: {alt}', id: 'Foto {i} dari {n}: {alt}' },
+  playSlides: { en: 'Play the slideshow', id: 'Putar slideshow' },
+  pauseSlides: { en: 'Pause the slideshow', id: 'Jeda slideshow' },
+  playTyping: { en: 'Play the typing text', id: 'Putar teks mengetik' },
+  pauseTyping: { en: 'Pause the typing text', id: 'Jeda teks mengetik' },
 };
